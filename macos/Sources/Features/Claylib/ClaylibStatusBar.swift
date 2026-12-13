@@ -20,10 +20,26 @@ struct ClaylibStatusBar: View {
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
             if let account = sessions.account(tty: tty, dir: dir) {
-                Outlined {
-                    Text(account.label).bold().foregroundColor(account.color.map(Color.init))
+                Menu {
+                    Section("Bill Claude to") {
+                        Picker("Account", selection: Binding(get: { sessions.pin }, set: { sessions.setPin($0) })) {
+                            Text("By directory").tag(String?.none)
+                            ForEach(sessions.accounts.all, id: \.label) { Text($0.label).tag(Optional($0.label)) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                    }
+                } label: {
+                    Outlined {
+                        Text(account.label + (sessions.pin == nil ? "" : " 📌")).bold()
+                            .foregroundColor(account.color.map(Color.init))
+                    }
                 }
             }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Sets fish's universal $claude_account: every shell's CLAUDE_CONFIG_DIR, whatever its directory")
             if let host {
                 HostChip(host: host, tty: tty, runsClaude: tty.flatMap { sessions.byTTY[$0] } != nil)
             }

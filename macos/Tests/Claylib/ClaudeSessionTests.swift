@@ -72,6 +72,13 @@ struct ClaudeSessionTests {
         #expect(accounts["/Users/me/.claude-accounts/reservedai"] == ClaudeAccount(label: "rai", color: .systemBlue))
         #expect(accounts["/abs/personal"]?.label == "per")
         #expect(accounts["/abs/personal"]?.color != nil)
+        #expect(ClaudeAccounts(rules: rules, home: "/Users/me").all.map(\.label) == ["rai", "dup", "per"])
+    }
+
+    @Test func pinFromFishVariables() {
+        let text = "# This file contains fish universal variable definitions.\nSETUVAR claude_account:rai\nSETUVAR x:y\n"
+        #expect(ClaudeSessions.pin(fishVariables: text) == "rai")
+        #expect(ClaudeSessions.pin(fishVariables: "SETUVAR x:y\n") == nil)
     }
 
     @Test func directoryRoutesToTheFirstMatchingRule() {

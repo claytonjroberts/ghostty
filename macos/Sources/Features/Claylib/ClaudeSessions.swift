@@ -9,6 +9,8 @@ final class ClaudeSessions: ObservableObject {
 
     @Published private(set) var byTTY: [String: ClaudeTab] = [:]
     @Published private(set) var accounts = ClaudeAccounts()
+    /// The label every shell bills to whatever its directory: fish's universal `$claude_account`.
+    @Published private(set) var pin: String?
     /// Terminals of the fork's tmux panes, attached to a tab or not: Ghostty's own sessions.
     private(set) var ghosttyPanes: Set<String> = []
 
@@ -17,6 +19,7 @@ final class ClaudeSessions: ObservableObject {
 
     private init() {
         loadAccounts()
+        loadPin()
         reload()
         watcher = FileWatcher(paths: configDirs.map { $0 + "/sessions" } + [home + "/.config"]) { [weak self] paths in
             self?.changed(paths)
@@ -78,13 +81,39 @@ final class ClaudeSessions: ObservableObject {
         return ClaudeAccounts(rules: Data(TabRepo.run(yq, ["-o", "json", ".rules", file]).utf8), home: home)
     }
 
-    /// The account a terminal bills to: its Claude session's, else the one its directory routes to.
+    /// The account a terminal bills to: its Claude session's, else the pinned one, else the one its
+    /// directory routes to.
     func account(tty: String?, dir: String?) -> ClaudeAccount? {
-        tty.flatMap { byTTY[$0] }?.account ?? dir.flatMap(accounts.routed)
+        tty.flatMap { byTTY[$0] }?.account
+            ?? accounts.all.first { $0.label == pin }
+            ?? dir.flatMap(accounts.routed)
+    }
+
+    /// Sets (nil erases) the universal `$claude_account`; fish re-routes every shell on the change.
+    func setPin(_ label: String?) {
+        let set = label.map { "set -U claude_account '\($0)'" } ?? "set -Ue claude_account"
+        // Not --no-config: that keeps universal variables in memory only.
+        _ = TabRepo.run("/opt/homebrew/bin/fish", ["-c", set])
+        loadPin()
+    }
+
+    private var fishVariables: String { home + "/.config/fish/fish_variables" }
+
+    private func loadPin() {
+        let text = (try? String(contentsOfFile: fishVariables, encoding: .utf8)) ?? ""
+        let found = Self.pin(fishVariables: text)
+        if found != pin { pin = found }
+    }
+
+    static func pin(fishVariables text: String) -> String? {
+        let prefix = "SETUVAR claude_account:"
+        return text.split(separator: "\n").first { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }
     }
 
     private func changed(_ paths: [String]) {
         if paths.contains(accountsFile) { loadAccounts() }
+        // fish replaces the file by renaming a temporary one beside it.
+        if paths.contains(where: { $0.hasPrefix(fishVariables) }) { loadPin() }
         if paths.contains(where: { $0.contains("/sessions/") || $0 == accountsFile }) { reload() }
     }
 

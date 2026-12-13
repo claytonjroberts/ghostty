@@ -56,6 +56,8 @@ struct ClaudeSession: Equatable {
 struct ClaudeAccounts: Equatable {
     /// By config dir with `~` expanded; the first rule for a dir wins, as it does for fish.
     private(set) var byDir: [String: ClaudeAccount] = [:]
+    /// One per label, in file order.
+    private(set) var all: [ClaudeAccount] = []
     private var routes: [(pattern: String, account: ClaudeAccount)] = []
 
     init() {}
@@ -66,18 +68,19 @@ struct ClaudeAccounts: Equatable {
             let account = ClaudeAccount(label: rule.label, color: rule.color.flatMap(ClaudeAccount.color(of:)))
             let dir = rule.configDir.hasPrefix("~/") ? home + rule.configDir.dropFirst() : rule.configDir
             if byDir[dir] == nil { byDir[dir] = account }
+            if !all.contains(where: { $0.label == account.label }) { all.append(account) }
             if let pattern = rule.pattern { routes.append((pattern, account)) }
         }
     }
 
     /// The account `claude` started in `dir` bills to: the first rule whose glob matches, as
-    /// fish's `claude-account` routes it. A shell pinned to another account isn't seen here.
+    /// fish's `claude-account` routes it. A shell pinned with `claude-account <label>` isn't seen here.
     func routed(_ dir: String) -> ClaudeAccount? {
         routes.first { fnmatch($0.pattern, dir, 0) == 0 }?.account
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.byDir == rhs.byDir && lhs.routes.elementsEqual(rhs.routes) { $0.pattern == $1.pattern && $0.account == $1.account }
+        lhs.byDir == rhs.byDir && lhs.all == rhs.all && lhs.routes.elementsEqual(rhs.routes) { $0.pattern == $1.pattern && $0.account == $1.account }
     }
 }
 
