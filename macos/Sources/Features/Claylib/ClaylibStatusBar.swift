@@ -35,11 +35,11 @@ struct ClaylibStatusBar: View {
                             .foregroundColor(account.color.map(Color.init))
                     }
                 }
-            }
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .help("Sets fish's universal $claude_account: every shell's CLAUDE_CONFIG_DIR, whatever its directory")
+            }
             if let host {
                 HostChip(host: host, tty: tty, runsClaude: tty.flatMap { sessions.byTTY[$0] } != nil)
             }

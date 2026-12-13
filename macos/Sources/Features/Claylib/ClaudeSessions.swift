@@ -105,7 +105,7 @@ final class ClaudeSessions: ObservableObject {
         if found != pin { pin = found }
     }
 
-    static func pin(fishVariables text: String) -> String? {
+    nonisolated static func pin(fishVariables text: String) -> String? {
         let prefix = "SETUVAR claude_account:"
         return text.split(separator: "\n").first { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }
     }
