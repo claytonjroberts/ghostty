@@ -38,7 +38,10 @@ final class ClaylibTabs: ObservableObject {
 
 /// One tab as the strip draws it.
 struct StripTab: Equatable {
-    let window: NSWindow
+    // SwiftUI can outlive the tab, especially in the persistent menu popover.
+    // Keep the identity stable without owning the window.
+    let id: ObjectIdentifier
+    weak var window: NSWindow?
     /// "" outside a repo, drawn as "other".
     let repo: String
     let color: NSColor?
@@ -56,6 +59,7 @@ struct StripTab: Equatable {
     init(window: NSWindow) {
         let terminal = window as? TerminalWindow
         let surface = (window.windowController as? BaseTerminalController)?.focusedSurface
+        id = ObjectIdentifier(window)
         self.window = window
         repo = terminal?.tabRepo?.name ?? ""
         color = terminal?.tabRepo?.color
@@ -110,28 +114,28 @@ struct ClaylibTabStrip: View {
     var body: some View {
         let windows = surface?.window.map { $0.tabGroup?.windows ?? [$0] } ?? []
         let all = windows.map(StripTab.init(window:))
-        let groups = runs(all, by: \.repo).map { $0.map(\.window) }
-        let rows = wrapRows(runs(all, by: \.repo), perRow: Self.perRow)
+        let groups = runs(all, by: \.repo)
+        let rows = wrapRows(groups, perRow: Self.perRow)
         VStack(alignment: .leading, spacing: 3) {
             ForEach(rows.indices, id: \.self) { row in
                 // Tabs are direct children of one stack, so they share its width evenly. A group
                 // that wraps shows its label again on the next row.
                 HStack(spacing: 1) {
                     ForEach(Array(runs(rows[row], by: \.repo).enumerated()), id: \.offset) { index, piece in
-                        let group = groups.first { $0.contains(piece[0].window) } ?? piece.map(\.window)
+                        let group = groups.first { $0.contains(piece[0]) } ?? piece
                         let color = Color(piece[0].color ?? .systemGray)
                         GroupLabel(repo: piece[0].repo, color: piece[0].color ?? .systemGray, remote: piece.compactMap(\.remote).first)
                             .onDrag { NSItemProvider(object: Self.payload("group", group) as NSString) }
-                            .modifier(DropTarget { drop($0, onto: group, group: group, order: windows) })
+                            .modifier(DropTarget { drop($0, onto: group, group: group, order: all) })
                             .padding(.leading, index == 0 ? 0 : 6)
                             .padding(.trailing, 4)
                         ForEach(Array(piece.enumerated()), id: \.offset) { _, tab in
                             TabView(tab: tab, color: color, showKey: tabs.commandHeld)
-                                .onDrag { NSItemProvider(object: Self.payload("tab", [tab.window]) as NSString) }
-                                .modifier(DropTarget { drop($0, onto: [tab.window], group: group, order: windows) })
+                                .onDrag { NSItemProvider(object: Self.payload("tab", [tab]) as NSString) }
+                                .modifier(DropTarget { drop($0, onto: [tab], group: group, order: all) })
                         }
                         Button {
-                            let last = piece[piece.count - 1].window
+                            guard let last = piece.last?.window else { return }
                             newTab(from: last, in: (last.windowController as? BaseTerminalController)?.focusedSurface?.pwd, running: nil)
                         } label: {
                             Image(systemName: "plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
@@ -141,10 +145,10 @@ struct ClaylibTabStrip: View {
                         .help("New tab in \(piece[0].repo.isEmpty ? "this directory" : piece[0].repo)")
                     }
                     Spacer(minLength: 0)
-                    if row == 0 { trailingButtons(windows) }
+                    if row == 0 { trailingButtons(all) }
                 }
             }
-            if rows.isEmpty { HStack { Spacer(minLength: 0); trailingButtons(windows) } }
+            if rows.isEmpty { HStack { Spacer(minLength: 0); trailingButtons(all) } }
         }
         .padding(.horizontal, 8)
         // A line of room above the tabs: hovering near the screen top drops the menu bar over them.
@@ -155,13 +159,16 @@ struct ClaylibTabStrip: View {
     }
 
     /// What a drag carries: `tab:` or `group:` and the window numbers of the tabs it moves.
-    private static func payload(_ kind: String, _ windows: [NSWindow]) -> String {
-        kind + ":" + windows.map { String($0.windowNumber) }.joined(separator: ",")
+    private static func payload(_ kind: String, _ tabs: [StripTab]) -> String {
+        kind + ":" + tabs.compactMap(\.window).map { String($0.windowNumber) }.joined(separator: ",")
     }
 
     /// Moves the dragged tabs next to `target`. A group moves next to the target's whole group; a
     /// tab moves only within its own, as a tab's repo decides its group.
-    private func drop(_ payload: String, onto target: [NSWindow], group: [NSWindow], order: [NSWindow]) {
+    private func drop(_ payload: String, onto target: [StripTab], group: [StripTab], order: [StripTab]) {
+        let target = target.compactMap(\.window)
+        let group = group.compactMap(\.window)
+        let order = order.compactMap(\.window)
         let parts = payload.split(separator: ":", maxSplits: 1)
         guard parts.count == 2 else { return }
         let moving = parts[1].split(separator: ",").compactMap { Int($0).flatMap(NSApp.window(withWindowNumber:)) }
@@ -172,11 +179,11 @@ struct ClaylibTabStrip: View {
     }
 
     @ViewBuilder
-    private func trailingButtons(_ windows: [NSWindow]) -> some View {
-        if let last = windows.last {
+    private func trailingButtons(_ tabs: [StripTab]) -> some View {
+        if let tab = tabs.last {
             let away = sessionsElsewhere
             if !away.isEmpty {
-                Button { bringHere(away, beside: last) } label: {
+                Button { if let last = tab.window { bringHere(away, beside: last) } } label: {
                     Label("\(away.count)", systemImage: "tray.and.arrow.down")
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                         .frame(height: 20).contentShape(Rectangle())
@@ -185,6 +192,7 @@ struct ClaylibTabStrip: View {
                 .help("Bring \(away.count) idle Claude session\(away.count == 1 ? "" : "s") running elsewhere (tmux) into tabs here")
             }
             Button {
+                guard let last = tab.window else { return }
                 newTab(from: last, in: FileManager.default.homeDirectoryForCurrentUser.path, running: nil)
             } label: {
                 Image(systemName: "house").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
@@ -338,7 +346,7 @@ private struct TabView: View {
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .animation(.easeOut(duration: 0.12), value: hovered)
-        .onTapGesture { tab.window.tabGroup?.selectedWindow = tab.window }
+        .onTapGesture { if let window = tab.window { window.tabGroup?.selectedWindow = window } }
     }
 }
 

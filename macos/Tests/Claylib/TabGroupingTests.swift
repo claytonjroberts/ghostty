@@ -3,6 +3,39 @@ import Testing
 @testable import Ghostty
 
 struct TabGroupingTests {
+    @MainActor
+    @Test func retainedRowsReleaseClosedWindows() async throws {
+        _ = NSApplication.shared
+        var live = autoreleasepool {
+            (0..<8).map { _ in
+                let window = NSWindow(
+                    contentRect: NSRect(x: 0, y: 0, width: 100, height: 100),
+                    styleMask: .titled, backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                return window
+            }
+        }
+        defer { live.forEach { $0.close() } }
+        // A hidden popover can keep its previous rows through the next refresh.
+        let rows = autoreleasepool { live.map { StripTab(window: $0) } }
+        let ids = Set(live.map(ObjectIdentifier.init))
+        func count() -> Int {
+            autoreleasepool { NSApp.windows.filter { ids.contains(ObjectIdentifier($0)) }.count }
+        }
+        #expect(count() == 8)
+        autoreleasepool {
+            live.suffix(4).forEach { $0.close() }
+            live.removeLast(4)
+        }
+        for _ in 0..<100 {
+            if count() == live.count { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        withExtendedLifetime(rows) {
+            #expect(count() == live.count)
+        }
+    }
+
     @Test func togetherAlreadyStaysPut() {
         #expect(TabGrouping.anchor(repos: ["a", "a", "b"], moving: 1) == nil)
         #expect(TabGrouping.anchor(repos: ["a", "b", "c"], moving: 2) == nil)

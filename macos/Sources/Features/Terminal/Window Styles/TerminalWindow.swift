@@ -216,6 +216,7 @@ class TerminalWindow: NSWindow {
         tabTitleEditor.finishEditing(commit: true)
         NotificationCenter.default.post(name: Self.terminalWillCloseNotification, object: self)
         super.close()
+        ClaylibTabs.shared.changed()
     }
 
     override func becomeKey() {

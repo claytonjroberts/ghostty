@@ -106,13 +106,15 @@ struct ClaylibMenuView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .padding(.top, 4)
-                ForEach(group, id: \.window) { tab in
-                    Button { menu.open(tab.window) } label: {
+                ForEach(group, id: \.id) { tab in
+                    Button {
+                        if let window = tab.window { menu.open(window) }
+                    } label: {
                         HStack(spacing: 6) {
                             Text(tab.status?.mark ?? "").frame(width: 14)
                             Text(tab.name).lineLimit(1)
                             Spacer()
-                            if tab.active && tab.window.isKeyWindow { Image(systemName: "checkmark") }
+                            if tab.active && tab.window?.isKeyWindow == true { Image(systemName: "checkmark") }
                         }
                         .contentShape(Rectangle())
                     }

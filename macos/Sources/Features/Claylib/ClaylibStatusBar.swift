@@ -5,7 +5,7 @@ import SwiftUI
 /// widgets, and the keep-awake cup on the right.
 struct ClaylibStatusBar: View {
     /// Told the host found, for the tab strip.
-    let window: TerminalWindow?
+    weak var window: TerminalWindow?
     /// The focused terminal's tty and directory, for its Claude account and PR.
     let tty: String?
     let dir: String?
