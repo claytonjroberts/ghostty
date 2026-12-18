@@ -29,10 +29,11 @@ final class ClaylibMenuBar: NSObject, ObservableObject {
         ClaudeSessions.shared.$byTTY.sink { [weak self] _ in self?.updateTitle() }.store(in: &cancellables)
     }
 
-    /// Every terminal tab, window by window, in tab order.
+    /// Every terminal tab, window by window, in tab order. A closed tab can stay in
+    /// `NSApp.windows` while something still holds it; only a live one keeps its controller.
     var tabs: [NSWindow] {
         var seen = Set<ObjectIdentifier>()
-        return NSApp.windows.compactMap { $0 as? TerminalWindow }.flatMap { window -> [NSWindow] in
+        return NSApp.windows.compactMap { $0 as? TerminalWindow }.filter { $0.windowController is TerminalController }.flatMap { window -> [NSWindow] in
             let group = window.tabGroup?.windows ?? [window]
             guard seen.insert(ObjectIdentifier(group[0])).inserted else { return [] }
             return group
