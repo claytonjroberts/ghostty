@@ -63,11 +63,14 @@ enum HostStatus {
     /// The host of the foreground `ssh` in `ps -o stat=,args=` output, named as in `hosts`
     /// (name, destination pairs) when it matches one; nil when no ssh runs in the foreground.
     static func name(ps: String, hosts: [(String, String)]) -> String? {
-        for line in ps.split(separator: "\n") {
-            let fields = line.split(separator: " ").map(String.init)
-            // "+" in stat: the terminal's foreground process group.
-            guard fields.count > 1, fields[0].contains("+"),
-                  (fields[1] as NSString).lastPathComponent == "ssh",
+        // "+" in stat: the terminal's foreground process group.
+        let foreground = ps.split(separator: "\n")
+            .map { $0.split(separator: " ").map(String.init) }
+            .filter { $0.count > 1 && $0[0].contains("+") }
+        // A Claude still running here owns any ssh beside it, like a teleport's checks before it moves.
+        if foreground.contains(where: { ($0[1] as NSString).lastPathComponent == "claude" }) { return nil }
+        for fields in foreground {
+            guard (fields[1] as NSString).lastPathComponent == "ssh",
                   let dest = destination(Array(fields.dropFirst(2))) else { continue }
             let host = dest.split(separator: "@").last.map(String.init) ?? dest
             // An ssh config alias may share the linked name.
