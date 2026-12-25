@@ -61,7 +61,7 @@ enum HostStatus {
     static func display(_ name: String) -> String { name.prefix(1).uppercased() + name.dropFirst() }
 
     /// The host of the foreground `ssh` in `ps -o stat=,args=` output, named as in `hosts`
-    /// (name, destination pairs) when it matches one; nil when no ssh runs in the foreground.
+    /// (name, destination pairs) when it matches one; nil when no ssh, or a `claude`, runs in the foreground.
     static func name(ps: String, hosts: [(String, String)]) -> String? {
         // "+" in stat: the terminal's foreground process group.
         let foreground = ps.split(separator: "\n")
