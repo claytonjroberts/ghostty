@@ -24,6 +24,12 @@ struct HostStatusTests {
         #expect(HostStatus.failure(status: 3, stderr: "claude --resume abc")?.hasSuffix("\n\nclaude --resume abc") == true)
     }
 
+    @Test func sshUnderAForegroundClaudeIsThisMac() {
+        // A teleport's checks ssh to the target while claude still runs here.
+        let ps = "Ss   -fish\nS+   /Users/clayton/.local/bin/claude --resume abc\nS+   ssh mothership git -C ~/repos/claylib pull"
+        #expect(HostStatus.name(ps: ps, hosts: hosts) == nil)
+    }
+
     @Test func noForegroundSshIsThisMac() {
         #expect(HostStatus.name(ps: "Ss+  -fish\nS    ssh clayton@100.83.245.90", hosts: hosts) == nil)
     }
