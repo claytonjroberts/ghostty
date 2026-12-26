@@ -678,6 +678,12 @@ pub const StreamHandler = struct {
             return;
         }
 
+        // Claylib: every surface runs tmux, which can't parse a mode 2048 size
+        // report: it reads the bytes as keys, and the final `t` opens copy mode's
+        // jump prompt on each resize. tmux passthrough would let a pane enable it,
+        // so drop it here. The `.in_band_size_reports` arm below stays to ease merges.
+        if (mode == .in_band_size_reports) return;
+
         // We first always set the raw mode on our mode state.
         self.terminal.modes.set(mode, enabled);
 
