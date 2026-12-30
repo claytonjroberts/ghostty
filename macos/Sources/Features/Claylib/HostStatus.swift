@@ -6,6 +6,15 @@ enum HostStatus {
     private static let hostsFile = FileManager.default.homeDirectoryForCurrentUser.path + "/.config/claylib/hosts"
     static let local = Host.current().localizedName ?? "This Mac"
 
+    /// A tab's name when no Claude session on this Mac names it: the branch, else the terminal's title.
+    /// On another computer the title comes first, as it names the session there; the branch is this Mac's.
+    static func tabName(title: String, branch: String?, host: String?) -> String {
+        guard let host, host != local else { return branch ?? title }
+        let mosh = "[mosh] "  // mosh-client's mark on every title it forwards
+        let remote = title.hasPrefix(mosh) ? String(title.dropFirst(mosh.count)) : title
+        return remote.isEmpty ? branch ?? title : remote
+    }
+
     /// The machine the shell behind `tty` (a tab's tmux client terminal) is on.
     static func check(tty: String) async -> String {
         await Task.detached {
