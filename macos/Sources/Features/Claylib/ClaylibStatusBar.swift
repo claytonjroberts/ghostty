@@ -83,7 +83,7 @@ private struct HostChip: View {
         let chip = Outlined {
             Label(host, systemImage: host == HostStatus.local ? "laptopcomputer" : "network")
         }
-        let help = host == HostStatus.local ? "This tab runs on this Mac" : "This tab is ssh'd to \(host)"
+        let help = host == HostStatus.local ? "This tab runs on this Mac" : "This tab is connected to \(host)"
         if let tty, runsClaude || host != HostStatus.local {
             Menu {
                 Section("Move this Claude session to") {
