@@ -4,7 +4,7 @@ import SwiftUI
 /// PR of its branch on the left; the machine's stats, drawn like the Stats app's menu bar
 /// widgets, and the keep-awake cup on the right.
 struct ClaylibStatusBar: View {
-    /// Told the host found, for the tab strip.
+    /// Its controller is told the host found, for the tab's name and the tab strip.
     let window: TerminalWindow?
     /// The focused terminal's tty and directory, for its Claude account and PR.
     let tty: String?
@@ -53,7 +53,7 @@ struct ClaylibStatusBar: View {
             guard let tty else { return }
             while !Task.isCancelled {
                 host = await HostStatus.check(tty: tty)
-                window?.tabHost = host
+                (window?.windowController as? BaseTerminalController)?.claylibHost = host
                 try? await Task.sleep(for: .seconds(3))
             }
         }
@@ -83,7 +83,7 @@ private struct HostChip: View {
         let chip = Outlined {
             Label(host, systemImage: host == HostStatus.local ? "laptopcomputer" : "network")
         }
-        let help = host == HostStatus.local ? "This tab runs on this Mac" : "This tab is ssh'd to \(host)"
+        let help = host == HostStatus.local ? "This tab runs on this Mac" : "This tab is connected to \(host)"
         if let tty, runsClaude || host != HostStatus.local {
             Menu {
                 Section("Move this Claude session to") {

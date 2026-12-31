@@ -55,7 +55,8 @@ struct StripTab: Equatable {
     @MainActor
     init(window: NSWindow) {
         let terminal = window as? TerminalWindow
-        let surface = (window.windowController as? BaseTerminalController)?.focusedSurface
+        let controller = window.windowController as? BaseTerminalController
+        let surface = controller?.focusedSurface
         self.window = window
         repo = terminal?.tabRepo?.name ?? ""
         color = terminal?.tabRepo?.color
@@ -65,7 +66,7 @@ struct StripTab: Equatable {
         name = terminal?.tabName.isEmpty == false ? terminal?.tabName ?? "" : window.title
         key = terminal?.keyEquivalent ?? ""
         active = window.tabGroup?.selectedWindow === window
-        remote = terminal?.tabHost.flatMap { $0 == HostStatus.local ? nil : $0 }
+        remote = controller?.claylibHost.flatMap { $0 == HostStatus.local ? nil : $0 }
     }
 }
 

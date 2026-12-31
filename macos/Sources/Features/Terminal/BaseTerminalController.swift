@@ -895,11 +895,11 @@ class BaseTerminalController: NSWindowController,
                 .map { [weak titleSurface] tabs in titleSurface?.surfaceModel?.ttyName.flatMap { tabs[$0] } }
                 .removeDuplicates()
             titleSurface.$title
-                .combineLatest(titleSurface.$bell, claude, $claylibRepo)
-                .sink { [weak self] title, bell, claude, repo in
+                .combineLatest(titleSurface.$bell, claude, $claylibRepo.combineLatest($claylibHost.removeDuplicates()))
+                .sink { [weak self] title, bell, claude, place in
                     guard let self else { return }
-                    // The session's title, else the branch, else the shell's title.
-                    let base = repo?.branch ?? title
+                    let (repo, host) = place
+                    let base = HostStatus.tabName(title: title, branch: repo?.branch, host: host)
                     (window as? TerminalWindow)?.tabName = claude?.name(fallback: base) ?? base
                     (window as? TerminalWindow)?.claudeTab = claude
                     titleDidChange(to: computeTitle(title: claude?.title(fallback: base) ?? base, bell: bell))
@@ -961,6 +961,11 @@ class BaseTerminalController: NSWindowController,
 
     /// Claylib: the repo of the focused terminal's directory.
     @Published private(set) var claylibRepo: TabRepo?
+
+    /// Claylib: the machine the focused terminal is on (HostStatus), from the window's status bar.
+    @Published var claylibHost: String? {
+        didSet { if claylibHost != oldValue { ClaylibTabs.shared.changed() } }
+    }
 
     func cellSizeDidChange(to: NSSize) {
         guard derivedConfig.windowStepResize else { return }

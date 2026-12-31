@@ -1,10 +1,19 @@
 import Foundation
 
-/// Which machine a terminal is on: this Mac, or the one its foreground `ssh` reached, by its
+/// Which machine a terminal is on: this Mac, or the one its foreground `ssh` or `mosh` reached, by its
 /// claylib-hosts name (`~/.config/claylib/hosts`) when it's a linked computer.
 enum HostStatus {
     private static let hostsFile = FileManager.default.homeDirectoryForCurrentUser.path + "/.config/claylib/hosts"
     static let local = Host.current().localizedName ?? "This Mac"
+
+    /// A tab's name when no Claude session on this Mac names it: the branch, else the terminal's title.
+    /// On another computer the title comes first, as it names the session there; the branch is this Mac's.
+    static func tabName(title: String, branch: String?, host: String?) -> String {
+        guard let host, host != local else { return branch ?? title }
+        let mosh = "[mosh] "  // mosh-client's mark on every title it forwards
+        let remote = title.hasPrefix(mosh) ? String(title.dropFirst(mosh.count)) : title
+        return remote.isEmpty ? branch ?? title : remote
+    }
 
     /// The machine the shell behind `tty` (a tab's tmux client terminal) is on.
     static func check(tty: String) async -> String {
@@ -60,8 +69,8 @@ enum HostStatus {
     /// How a linked computer's name reads: "mothership" as "Mothership".
     static func display(_ name: String) -> String { name.prefix(1).uppercased() + name.dropFirst() }
 
-    /// The host of the foreground `ssh` in `ps -o stat=,args=` output, named as in `hosts`
-    /// (name, destination pairs) when it matches one; nil when no ssh, or a `claude`, runs in the foreground.
+    /// The host of the foreground `ssh` or `mosh-client` in `ps -o stat=,args=` output, named as in `hosts`
+    /// (name, destination pairs) when it matches one; nil when neither, or a `claude`, runs in the foreground.
     static func name(ps: String, hosts: [(String, String)]) -> String? {
         // "+" in stat: the terminal's foreground process group.
         let foreground = ps.split(separator: "\n")
@@ -70,7 +79,7 @@ enum HostStatus {
         // A Claude still running here owns any ssh beside it, like a teleport's checks before it moves.
         if foreground.contains(where: { ($0[1] as NSString).lastPathComponent == "claude" }) { return nil }
         for fields in foreground {
-            guard (fields[1] as NSString).lastPathComponent == "ssh",
+            guard ["ssh", "mosh-client"].contains((fields[1] as NSString).lastPathComponent),
                   let dest = destination(Array(fields.dropFirst(2))) else { continue }
             let host = dest.split(separator: "@").last.map(String.init) ?? dest
             // An ssh config alias may share the linked name.
@@ -80,7 +89,7 @@ enum HostStatus {
         return nil
     }
 
-    /// ssh's destination: its first argument that is neither an option nor an option's value.
+    /// ssh's or mosh-client's destination: its first argument that is neither an option nor an option's value.
     private static func destination(_ args: [String]) -> String? {
         var skip = false
         for arg in args {

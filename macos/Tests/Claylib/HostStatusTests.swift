@@ -14,6 +14,27 @@ struct HostStatusTests {
         #expect(HostStatus.name(ps: ps, hosts: hosts) == "Mothership")
     }
 
+    @Test func foregroundMoshToALinkedComputerIsItsName() {
+        // How a teleported session's tab attaches (claylib-claude-tmux).
+        let ps = """
+            S+   bash -c until mosh '--ssh=ssh -o ServerAliveInterval=10' 'clayton@100.83.245.90' -- tmux attach; do sleep 3; done
+            S+   /opt/homebrew/Cellar/mosh/1.4.0_45/bin/mosh-client -# --ssh=ssh -o ServerAliveInterval=10 --server=/opt/homebrew/bin/mosh-server clayton@100.83.245.90 -- tmux -L ghostty attach -t =claude-7f58dbd4 | 100.83.245.90 60003
+            """
+        #expect(HostStatus.name(ps: ps, hosts: hosts) == "Mothership")
+    }
+
+    @Test func aTabOnAnotherComputerIsNamedByItsTitle() {
+        // The branch is this Mac's directory's; mosh forwards the Claude session's name, marked.
+        #expect(HostStatus.tabName(title: "[mosh] fix-login", branch: "main", host: "Mothership") == "fix-login")
+        #expect(HostStatus.tabName(title: "fix-login", branch: "main", host: "Mothership") == "fix-login")
+    }
+
+    @Test func aTabOnThisMacIsNamedByItsBranchThenItsTitle() {
+        #expect(HostStatus.tabName(title: "~ - fish", branch: "main", host: HostStatus.local) == "main")
+        #expect(HostStatus.tabName(title: "~ - fish", branch: "main", host: nil) == "main")
+        #expect(HostStatus.tabName(title: "~ - fish", branch: nil, host: nil) == "~ - fish")
+    }
+
     @Test func otherHostsShowTheirHostName() {
         #expect(HostStatus.name(ps: "S+   /usr/bin/ssh -i key kaileynas", hosts: hosts) == "kaileynas")
     }
